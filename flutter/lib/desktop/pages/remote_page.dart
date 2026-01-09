@@ -15,6 +15,8 @@ import '../../common/widgets/remote_input.dart';
 import '../../common.dart';
 import '../../common/widgets/dialog.dart';
 import '../../common/widgets/toolbar.dart';
+import '../../common/auth_manager.dart';
+import '../../common/voice_call_service.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../../common/shared_state.dart';
@@ -121,6 +123,26 @@ class _RemotePageState extends State<RemotePage>
           _ffi.ffiModel.pi.platform, _ffi.dialogManager);
       _ffi.recordingModel
           .updateStatus(bind.sessionGetIsRecording(sessionId: _ffi.sessionId));
+      
+      // 自动开启语音通话
+      if (AuthManager.instance.shouldAutoVoiceCall()) {
+        Future.delayed(Duration(milliseconds: 500), () async {
+          // 优先使用第三方语音SDK
+          if (VoiceCallService.instance.isConfigured) {
+            final success = await VoiceCallService.instance.startCall(
+              widget.id,
+              userId: await bind.mainGetMyId(),
+            );
+            if (!success) {
+              // 第三方SDK失败，回退到内置语音
+              bind.sessionRequestVoiceCall(sessionId: _ffi.sessionId);
+            }
+          } else {
+            // 使用RustDesk内置语音
+            bind.sessionRequestVoiceCall(sessionId: _ffi.sessionId);
+          }
+        });
+      }
     });
     _ffi.canvasModel.initializeEdgeScrollFallback(this);
     _ffi.start(

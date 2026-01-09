@@ -78,11 +78,22 @@ jobs:
 
       - name: Install vcpkg dependencies
         shell: bash
+        env:
+          VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
         run: |
+          echo "=== Installing vcpkg dependencies ==="
+          echo "Current directory: $(pwd)"
+          echo "VCPKG_ROOT: $VCPKG_ROOT"
+          
+          # Show vcpkg.json content
+          echo "=== vcpkg.json content ==="
+          cat vcpkg.json
+          
           if ! $VCPKG_ROOT/vcpkg \
             install \
             --triplet x64-windows-static \
-            --x-install-root="$VCPKG_ROOT/installed"; then
+            --x-install-root="$VCPKG_ROOT/installed" \
+            --overlay-ports=res/vcpkg; then
             find "${VCPKG_ROOT}/" -name "*.log" | while read -r _1; do
               echo "$_1:"
               echo "======"
@@ -92,6 +103,13 @@ jobs:
             done
             exit 1
           fi
+          
+          # Verify FFmpeg headers are installed
+          echo "=== Verifying FFmpeg installation ==="
+          ls -la "$VCPKG_ROOT/installed/x64-windows-static/include/" || echo "Include dir not found"
+          ls -la "$VCPKG_ROOT/installed/x64-windows-static/include/libavutil/" || echo "libavutil not found"
+          ls -la "$VCPKG_ROOT/installed/x64-windows-static/include/libavcodec/" || echo "libavcodec not found"
+          ls -la "$VCPKG_ROOT/installed/x64-windows-static/lib/" || echo "Lib dir not found"
 
       - name: Build rustdesk
         run: |

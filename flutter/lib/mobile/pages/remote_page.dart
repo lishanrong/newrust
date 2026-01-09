@@ -20,6 +20,8 @@ import '../../common.dart';
 import '../../common/widgets/overlay.dart';
 import '../../common/widgets/dialog.dart';
 import '../../common/widgets/remote_input.dart';
+import '../../common/auth_manager.dart';
+import '../../common/voice_call_service.dart';
 import '../../models/input_model.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
@@ -124,6 +126,30 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       }
       _disableAndroidSoftKeyboard(
           isKeyboardVisible: keyboardVisibilityController.isVisible);
+      
+      // 自动开启语音通话
+      if (AuthManager.instance.shouldAutoVoiceCall()) {
+        Future.delayed(Duration(milliseconds: 500), () async {
+          // 优先使用第三方语音SDK
+          if (VoiceCallService.instance.isConfigured) {
+            final success = await VoiceCallService.instance.startCall(
+              widget.id, // 使用peerId作为频道ID
+              userId: await bind.mainGetMyId(),
+            );
+            if (success) {
+              showToast(translate('Voice call started'));
+            } else {
+              // 第三方SDK失败，回退到内置语音
+              bind.sessionRequestVoiceCall(sessionId: gFFI.sessionId);
+              showToast(translate('Auto voice call started'));
+            }
+          } else {
+            // 使用RustDesk内置语音
+            bind.sessionRequestVoiceCall(sessionId: gFFI.sessionId);
+            showToast(translate('Auto voice call started'));
+          }
+        });
+      }
     });
     WidgetsBinding.instance.addObserver(this);
   }
@@ -133,6 +159,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     // https://github.com/flutter/flutter/issues/64935
     super.dispose();
+    // 结束第三方语音通话
+    if (VoiceCallService.instance.isInCall) {
+      await VoiceCallService.instance.endCall();
+    }
     gFFI.dialogManager.hideMobileActionsOverlay(store: false);
     gFFI.inputModel.listenToMouse(false);
     gFFI.imageModel.disposeImage();

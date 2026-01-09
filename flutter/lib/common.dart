@@ -39,6 +39,7 @@ import 'desktop/pages/view_camera_page.dart' as desktop_view_camera;
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
 import 'models/model.dart';
 import 'models/platform_model.dart';
+import 'common/auth_manager.dart';
 
 import 'package:flutter_hbb/native/win32.dart'
     if (dart.library.html) 'package:flutter_hbb/web/win32.dart';
@@ -2510,7 +2511,10 @@ connect(BuildContext context, String id,
     String? password,
     String? connToken,
     bool? isSharedPassword}) async {
-  password ??= "YiLianHelper";
+  // 如果后台配置了跳过密码，使用默认密码
+  if (password == null && AuthManager.instance.shouldSkipPassword()) {
+    password = "YiLianHelper";
+  }
   if (id == '') return;
   if (!isDesktop || desktopType == DesktopType.main) {
     try {

@@ -23,6 +23,16 @@
     {
       "name": "aom",
       "host": false
+    },
+    {
+      "name": "ffmpeg",
+      "default-features": false,
+      "features": ["qsv"],
+      "platform": "windows"
+    },
+    {
+      "name": "mfx-dispatch",
+      "platform": "windows"
     }
   ],
   "vcpkg-configuration": {

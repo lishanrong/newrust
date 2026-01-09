@@ -27,6 +27,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'common.dart';
 import 'consts.dart';
+import 'common/auth_manager.dart';
 import 'mobile/pages/home_page.dart';
 import 'mobile/pages/server_page.dart';
 import 'models/platform_model.dart';
@@ -187,6 +188,8 @@ void runMobileApp() async {
   draggablePositions.load();
   await Future.wait([gFFI.abModel.loadCache(), gFFI.groupModel.loadCache()]);
   gFFI.userModel.refreshCurrentUser();
+  // 初始化授权管理器
+  AuthManager.instance.init();
   runApp(App());
   await initUniLinks();
 }

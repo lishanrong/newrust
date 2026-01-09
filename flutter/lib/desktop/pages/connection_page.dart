@@ -333,7 +333,8 @@ class _ConnectionPageState extends State<ConnectionPage>
       bool isViewCamera = false,
       bool isTerminal = false}) {
     if (!AuthManager.instance.canConnect()) {
-      showToast("Please bind authorization code first");
+      showToast(translate("Please bind authorization code first"));
+      showAuthCodeDialog(context);
       return;
     }
     var id = _idController.id;

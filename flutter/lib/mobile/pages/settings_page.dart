@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
+import 'package:flutter_hbb/common/auth_manager.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
@@ -658,6 +659,58 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
     final settings = SettingsList(
       sections: [
         customClientSection,
+        // 授权管理部分
+        SettingsSection(
+          title: Text(translate('Authorization')),
+          tiles: [
+            SettingsTile(
+              title: Obx(() => Text(AuthManager.instance.isActivated.value
+                  ? '${translate('Activated')} ✓'
+                  : translate('Not Activated'))),
+              description: Obx(() {
+                if (AuthManager.instance.isActivated.value) {
+                  final code = AuthManager.instance.authCode.value;
+                  final expiry = AuthManager.instance.expiryDate.value;
+                  return Text(
+                    '${translate('Code')}: ${code.length > 8 ? code.substring(0, 4) + "****" + code.substring(code.length - 4) : code}'
+                    '${expiry.isNotEmpty ? "\n${translate('Expires')}: $expiry" : ""}',
+                    style: TextStyle(fontSize: 12),
+                  );
+                }
+                return Text(translate('Tap to activate'));
+              }),
+              leading: Icon(Icons.key, 
+                color: AuthManager.instance.isActivated.value ? Colors.green : Colors.orange),
+              onPressed: (context) async {
+                if (AuthManager.instance.isActivated.value) {
+                  // 已激活，显示管理选项
+                  _showAuthManageDialog(context);
+                } else {
+                  // 未激活，显示激活对话框
+                  await showAuthCodeDialog(context);
+                  setState(() {});
+                }
+              },
+            ),
+            // 自定义URL按钮
+            Obx(() {
+              final customButton = AuthManager.instance.getCustomUrlButton();
+              if (customButton != null) {
+                return SettingsTile(
+                  title: Text(customButton['label'] ?? ''),
+                  leading: Icon(Icons.link),
+                  onPressed: (context) async {
+                    final url = customButton['url'];
+                    if (url != null && url.isNotEmpty) {
+                      await launchUrl(Uri.parse(url));
+                    }
+                  },
+                );
+              }
+              return SettingsTile(title: Offstage(child: Text('')));
+            }),
+          ],
+        ),
         if (!bind.isDisableAccount())
           SettingsSection(
             title: Text(translate('Account')),
@@ -1303,6 +1356,76 @@ SettingsTile _getPopupDialogRadioEntry({
     value: Padding(
       padding: EdgeInsets.symmetric(vertical: 8),
       child: Obx(() => Text(translate(valueText.value))),
+    ),
+  );
+}
+
+/// 显示授权管理对话框
+void _showAuthManageDialog(BuildContext context) {
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(translate('Authorization Management')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Obx(() => ListTile(
+            leading: Icon(Icons.verified, color: Colors.green),
+            title: Text(translate('Status')),
+            subtitle: Text(AuthManager.instance.isActivated.value 
+              ? translate('Activated') 
+              : translate('Not Activated')),
+          )),
+          Obx(() => ListTile(
+            leading: Icon(Icons.key),
+            title: Text(translate('Authorization Code')),
+            subtitle: Text(AuthManager.instance.authCode.value),
+          )),
+          Obx(() {
+            final expiry = AuthManager.instance.expiryDate.value;
+            if (expiry.isEmpty) return SizedBox.shrink();
+            return ListTile(
+              leading: Icon(Icons.schedule),
+              title: Text(translate('Expiration Date')),
+              subtitle: Text(expiry),
+            );
+          }),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(translate('Close')),
+        ),
+        TextButton(
+          onPressed: () async {
+            final confirm = await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text(translate('Confirm')),
+                content: Text(translate('Are you sure to unbind?')),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: Text(translate('Cancel')),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(true),
+                    child: Text(translate('Confirm'), style: TextStyle(color: Colors.red)),
+                  ),
+                ],
+              ),
+            );
+            if (confirm == true) {
+              await AuthManager.instance.unbind();
+              Navigator.of(context).pop();
+              showToast(translate('Unbind successful'));
+            }
+          },
+          child: Text(translate('Unbind'), style: TextStyle(color: Colors.red)),
+        ),
+      ],
     ),
   );
 }

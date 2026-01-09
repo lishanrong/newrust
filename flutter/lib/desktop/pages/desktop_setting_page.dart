@@ -26,6 +26,7 @@ import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../common/widgets/dialog.dart';
 import '../../common/widgets/login.dart';
+import '../../common/auth_manager.dart';
 
 const double _kTabWidth = 200;
 const double _kTabHeight = 42;
@@ -1990,9 +1991,128 @@ class _AccountState extends State<_Account> {
     return ListView(
       controller: scrollController,
       children: [
+        // 授权管理部分
+        _Card(title: 'Authorization', children: [
+          _authStatusWidget(),
+          _authActionWidget(),
+          _customUrlWidget(),
+        ]),
         _Card(title: 'Account', children: [accountAction(), useInfo()]),
       ],
     ).marginOnly(bottom: _kListViewBottomMargin);
+  }
+
+  Widget _authStatusWidget() {
+    return Obx(() {
+      final isActivated = AuthManager.instance.isActivated.value;
+      final code = AuthManager.instance.authCode.value;
+      final expiry = AuthManager.instance.expiryDate.value;
+      
+      return Container(
+        padding: EdgeInsets.all(16),
+        margin: EdgeInsets.only(left: 18, right: 18, top: 10),
+        decoration: BoxDecoration(
+          color: isActivated 
+            ? Colors.green.withOpacity(0.1) 
+            : Colors.orange.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isActivated ? Colors.green : Colors.orange,
+            width: 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isActivated ? Icons.verified : Icons.warning,
+              color: isActivated ? Colors.green : Colors.orange,
+              size: 32,
+            ),
+            SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    translate(isActivated ? 'Activated' : 'Not Activated'),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: isActivated ? Colors.green : Colors.orange,
+                    ),
+                  ),
+                  if (isActivated && code.isNotEmpty)
+                    Text(
+                      '${translate('Code')}: ${code.length > 8 ? code.substring(0, 4) + "****" + code.substring(code.length - 4) : code}',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                  if (isActivated && expiry.isNotEmpty)
+                    Text(
+                      '${translate('Expires')}: $expiry',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _authActionWidget() {
+    return Obx(() {
+      final isActivated = AuthManager.instance.isActivated.value;
+      
+      return Row(
+        children: [
+          if (!isActivated)
+            _Button('Activate', () async {
+              await showAuthCodeDialog(context);
+              setState(() {});
+            }),
+          if (isActivated)
+            _Button('Unbind', () async {
+              final confirm = await gFFI.dialogManager.show<bool>(
+                (setState, close, context) => CustomAlertDialog(
+                  title: Text(translate('Confirm')),
+                  content: Text(translate('Are you sure to unbind?')),
+                  actions: [
+                    dialogButton('Cancel', onPressed: () => close(false), isOutline: true),
+                    dialogButton('Confirm', onPressed: () => close(true)),
+                  ],
+                ),
+              );
+              if (confirm == true) {
+                await AuthManager.instance.unbind();
+                showToast(translate('Unbind successful'));
+                setState(() {});
+              }
+            }),
+          SizedBox(width: 12),
+          if (isActivated)
+            _Button('Refresh', () async {
+              await AuthManager.instance.refreshConfig();
+              showToast(translate('Refreshed'));
+              setState(() {});
+            }),
+        ],
+      ).marginOnly(left: 18, top: 10);
+    });
+  }
+
+  Widget _customUrlWidget() {
+    return Obx(() {
+      final customButton = AuthManager.instance.getCustomUrlButton();
+      if (customButton == null) return SizedBox.shrink();
+      
+      return _Button(customButton['label'] ?? '', () async {
+        final url = customButton['url'];
+        if (url != null && url.isNotEmpty) {
+          await launchUrl(Uri.parse(url));
+        }
+      }).marginOnly(left: 18, top: 10);
+    });
   }
 
   Widget accountAction() {
