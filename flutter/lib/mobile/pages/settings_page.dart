@@ -693,22 +693,24 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
               },
             ),
             // 自定义URL按钮
-            Obx(() {
-              final customButton = AuthManager.instance.getCustomUrlButton();
-              if (customButton != null) {
-                return SettingsTile(
-                  title: Text(customButton['label'] ?? ''),
-                  leading: Icon(Icons.link),
-                  onPressed: (context) async {
-                    final url = customButton['url'];
-                    if (url != null && url.isNotEmpty) {
-                      await launchUrl(Uri.parse(url));
-                    }
-                  },
-                );
-              }
-              return SettingsTile(title: Offstage(child: Text('')));
-            }),
+            CustomSettingsTile(
+              child: Obx(() {
+                final customButton = AuthManager.instance.getCustomUrlButton();
+                if (customButton != null) {
+                  return ListTile(
+                    title: Text(customButton['label'] ?? ''),
+                    leading: Icon(Icons.link),
+                    onTap: () async {
+                      final url = customButton['url'];
+                      if (url != null && url.isNotEmpty) {
+                        await launchUrl(Uri.parse(url));
+                      }
+                    },
+                  );
+                }
+                return const SizedBox.shrink();
+              }),
+            ),
           ],
         ),
         if (!bind.isDisableAccount())
